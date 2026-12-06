@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Host: 127.0.0.1
--- Generation Time: Dec 07, 2026 at 02:27 AM
+-- Generation Time: Dec 07, 2026 at 04:00 AM
 -- Server version: 10.4.32-MariaDB
 -- PHP Version: 8.3.33
 
@@ -190,6 +190,117 @@ CREATE TABLE `dss_recommendations` (
   `rekomendasi_tindakan` text NOT NULL,
   `dihitung_pada` datetime NOT NULL DEFAULT current_timestamp()
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `eis_executive_directives`
+--
+
+CREATE TABLE `eis_executive_directives` (
+  `id_directive` int(11) NOT NULL,
+  `kode_arahan` varchar(30) NOT NULL,
+  `judul_arahan` varchar(180) NOT NULL,
+  `isi_arahan` text NOT NULL,
+  `perspektif_bsc` enum('KEUANGAN','PELANGGAN','PROSES_INTERNAL','PEMBELAJARAN_KMS') NOT NULL DEFAULT 'PROSES_INTERNAL',
+  `prioritas` enum('Normal','Tinggi','Kritis') NOT NULL DEFAULT 'Tinggi',
+  `target_selesai` datetime NOT NULL,
+  `status_arahan` enum('Aktif','Dalam Proses','Tercapai','Dibatalkan') NOT NULL DEFAULT 'Aktif',
+  `id_eksekutif` int(11) NOT NULL,
+  `id_memo_oas` int(11) DEFAULT NULL,
+  `id_task_oas` int(11) DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `eis_strategic_targets`
+--
+
+CREATE TABLE `eis_strategic_targets` (
+  `id_target` int(11) NOT NULL,
+  `kode_kpi` varchar(30) NOT NULL,
+  `nama_kpi` varchar(150) NOT NULL,
+  `perspektif_bsc` enum('KEUANGAN','PELANGGAN','PROSES_INTERNAL','PEMBELAJARAN_KMS') NOT NULL,
+  `nilai_target` decimal(15,2) NOT NULL,
+  `ambang_waspada` decimal(15,2) NOT NULL,
+  `satuan` varchar(20) NOT NULL DEFAULT '%',
+  `periode` varchar(30) NOT NULL DEFAULT 'Bulanan',
+  `updated_by` int(11) DEFAULT NULL,
+  `updated_at` datetime NOT NULL DEFAULT current_timestamp() ON UPDATE current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `eis_strategic_targets`
+--
+
+INSERT INTO `eis_strategic_targets` (`id_target`, `kode_kpi`, `nama_kpi`, `perspektif_bsc`, `nilai_target`, `ambang_waspada`, `satuan`, `periode`, `updated_by`, `updated_at`) VALUES
+(1, 'BSC-FIN-01', 'Margin Laba Kotor Katalog (MIS)', 'KEUANGAN', 25.00, 18.00, '%', 'Bulanan', 1, '2026-12-07 03:56:49'),
+(2, 'BSC-CUS-01', 'Ketersediaan Stok Aman Produk (TPS)', 'PELANGGAN', 90.00, 75.00, '%', 'Harian', 1, '2026-12-07 03:56:49'),
+(3, 'BSC-INT-01', 'Rasio Penyelesaian Tugas & Arsip (OAS)', 'PROSES_INTERNAL', 85.00, 65.00, '%', 'Mingguan', 1, '2026-12-07 03:56:49'),
+(4, 'BSC-LRN-01', 'Cakupan Dokumentasi SOP Produk (KMS)', 'PEMBELAJARAN_KMS', 80.00, 50.00, '%', 'Bulanan', 1, '2026-12-07 03:56:49');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `es_consultations`
+--
+
+CREATE TABLE `es_consultations` (
+  `id_consultation` int(11) NOT NULL,
+  `id_user` int(11) NOT NULL,
+  `mode_inferensi` enum('AUTO_SCAN','INTERACTIVE') NOT NULL DEFAULT 'AUTO_SCAN',
+  `fakta_input_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`fakta_input_json`)),
+  `hasil_diagnosis_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`hasil_diagnosis_json`)),
+  `cf_tertinggi` decimal(4,3) NOT NULL DEFAULT 0.000,
+  `status_tindak_lanjut` enum('Belum Dieksekusi','Dieksekusi') NOT NULL DEFAULT 'Belum Dieksekusi',
+  `waktu_konsultasi` datetime NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `es_consultations`
+--
+
+INSERT INTO `es_consultations` (`id_consultation`, `id_user`, `mode_inferensi`, `fakta_input_json`, `hasil_diagnosis_json`, `cf_tertinggi`, `status_tindak_lanjut`, `waktu_konsultasi`) VALUES
+(1, 1, 'AUTO_SCAN', '{\"tps\":{\"total_produk\":3,\"stok_kritis_count\":1,\"produk_kritis_nama\":[\"Laptop Asus Vivobook 14\"],\"total_transaksi\":0,\"total_omzet\":0},\"oas\":{\"open_tasks\":3,\"open_restock_tasks\":3,\"tugas_overdue\":3,\"dokumen_menunggu\":0},\"kms\":{\"artikel_published\":1,\"produk_tanpa_artikel\":3,\"feedback_belum_verifikasi\":0},\"mis\":{\"rata_rata_margin_persen\":20.47,\"rasio_penyelesaian_tugas\":0},\"dss\":{\"prioritas_kritis_count\":0,\"skor_saw_tertinggi\":0}}', '[{\"id_rule\":4,\"kode_rule\":\"R04\",\"nama_rule\":\"Bottleneck Administrasi & Keterlambatan Tugas OAS\",\"domain_modul\":\"OAS\",\"hipotesis\":\"Terdapat penugasan operasional OAS yang melewati tenggat waktu dan berpotensi menghambat alur kerja.\",\"rekomendasi_aksi\":\"Lakukan eskalasi memo prioritas tinggi kepada pelaksana tugas dan jadwalkan evaluasi harian.\",\"aksi_otomatis_tipe\":\"CREATE_OAS_MEMO\",\"cf_pakar\":0.9,\"cf_hasil\":0.9,\"persentase_keyakinan\":90,\"jejak_penalaran\":[{\"fakta\":\"oas.tugas_overdue\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"}]},{\"id_rule\":2,\"kode_rule\":\"R02\",\"nama_rule\":\"Kesenjangan Pengetahuan Produk (Missing SOP di KMS)\",\"domain_modul\":\"KMS\",\"hipotesis\":\"Terdapat produk aktif di katalog TPS yang belum memiliki dokumentasi SOP atau panduan teknis di KMS.\",\"rekomendasi_aksi\":\"Terbitkan artikel panduan SOP\\/FAQ produk pada modul KMS untuk mencegah kesalahan pelayanan kasir.\",\"aksi_otomatis_tipe\":\"CREATE_KMS_DRAFT\",\"cf_pakar\":0.85,\"cf_hasil\":0.85,\"persentase_keyakinan\":85,\"jejak_penalaran\":[{\"fakta\":\"tps.total_produk\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"},{\"fakta\":\"kms.produk_tanpa_artikel\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"}]}]', 0.900, 'Belum Dieksekusi', '2026-12-06 20:52:42'),
+(2, 1, 'AUTO_SCAN', '{\"tps\":{\"total_produk\":3,\"stok_kritis_count\":1,\"produk_kritis_nama\":[\"Laptop Asus Vivobook 14\"],\"total_transaksi\":0,\"total_omzet\":0},\"oas\":{\"open_tasks\":3,\"open_restock_tasks\":3,\"tugas_overdue\":3,\"dokumen_menunggu\":0},\"kms\":{\"artikel_published\":1,\"produk_tanpa_artikel\":3,\"feedback_belum_verifikasi\":0},\"mis\":{\"rata_rata_margin_persen\":20.47,\"rasio_penyelesaian_tugas\":0},\"dss\":{\"prioritas_kritis_count\":0,\"skor_saw_tertinggi\":0}}', '[{\"id_rule\":4,\"kode_rule\":\"R04\",\"nama_rule\":\"Bottleneck Administrasi & Keterlambatan Tugas OAS\",\"domain_modul\":\"OAS\",\"hipotesis\":\"Terdapat penugasan operasional OAS yang melewati tenggat waktu dan berpotensi menghambat alur kerja.\",\"rekomendasi_aksi\":\"Lakukan eskalasi memo prioritas tinggi kepada pelaksana tugas dan jadwalkan evaluasi harian.\",\"aksi_otomatis_tipe\":\"CREATE_OAS_MEMO\",\"cf_pakar\":0.9,\"cf_hasil\":0.9,\"persentase_keyakinan\":90,\"jejak_penalaran\":[{\"fakta\":\"oas.tugas_overdue\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"}]},{\"id_rule\":2,\"kode_rule\":\"R02\",\"nama_rule\":\"Kesenjangan Pengetahuan Produk (Missing SOP di KMS)\",\"domain_modul\":\"KMS\",\"hipotesis\":\"Terdapat produk aktif di katalog TPS yang belum memiliki dokumentasi SOP atau panduan teknis di KMS.\",\"rekomendasi_aksi\":\"Terbitkan artikel panduan SOP\\/FAQ produk pada modul KMS untuk mencegah kesalahan pelayanan kasir.\",\"aksi_otomatis_tipe\":\"CREATE_KMS_DRAFT\",\"cf_pakar\":0.85,\"cf_hasil\":0.85,\"persentase_keyakinan\":85,\"jejak_penalaran\":[{\"fakta\":\"tps.total_produk\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"},{\"fakta\":\"kms.produk_tanpa_artikel\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"}]}]', 0.900, 'Belum Dieksekusi', '2026-12-06 20:52:46'),
+(3, 1, 'AUTO_SCAN', '{\"tps\":{\"total_produk\":3,\"stok_kritis_count\":1,\"produk_kritis_nama\":[\"Laptop Asus Vivobook 14\"],\"total_transaksi\":0,\"total_omzet\":0},\"oas\":{\"open_tasks\":3,\"open_restock_tasks\":3,\"tugas_overdue\":3,\"dokumen_menunggu\":0},\"kms\":{\"artikel_published\":1,\"produk_tanpa_artikel\":3,\"feedback_belum_verifikasi\":0},\"mis\":{\"rata_rata_margin_persen\":20.47,\"rasio_penyelesaian_tugas\":0},\"dss\":{\"prioritas_kritis_count\":0,\"skor_saw_tertinggi\":0}}', '[{\"id_rule\":4,\"kode_rule\":\"R04\",\"nama_rule\":\"Bottleneck Administrasi & Keterlambatan Tugas OAS\",\"domain_modul\":\"OAS\",\"hipotesis\":\"Terdapat penugasan operasional OAS yang melewati tenggat waktu dan berpotensi menghambat alur kerja.\",\"rekomendasi_aksi\":\"Lakukan eskalasi memo prioritas tinggi kepada pelaksana tugas dan jadwalkan evaluasi harian.\",\"aksi_otomatis_tipe\":\"CREATE_OAS_MEMO\",\"cf_pakar\":0.9,\"cf_hasil\":0.9,\"persentase_keyakinan\":90,\"jejak_penalaran\":[{\"fakta\":\"oas.tugas_overdue\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"}]},{\"id_rule\":2,\"kode_rule\":\"R02\",\"nama_rule\":\"Kesenjangan Pengetahuan Produk (Missing SOP di KMS)\",\"domain_modul\":\"KMS\",\"hipotesis\":\"Terdapat produk aktif di katalog TPS yang belum memiliki dokumentasi SOP atau panduan teknis di KMS.\",\"rekomendasi_aksi\":\"Terbitkan artikel panduan SOP\\/FAQ produk pada modul KMS untuk mencegah kesalahan pelayanan kasir.\",\"aksi_otomatis_tipe\":\"CREATE_KMS_DRAFT\",\"cf_pakar\":0.85,\"cf_hasil\":0.85,\"persentase_keyakinan\":85,\"jejak_penalaran\":[{\"fakta\":\"tps.total_produk\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"},{\"fakta\":\"kms.produk_tanpa_artikel\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"}]}]', 0.900, 'Belum Dieksekusi', '2026-12-06 20:52:47'),
+(4, 1, 'AUTO_SCAN', '{\"tps\":{\"total_produk\":3,\"stok_kritis_count\":1,\"produk_kritis_nama\":[\"Laptop Asus Vivobook 14\"],\"total_transaksi\":0,\"total_omzet\":0},\"oas\":{\"open_tasks\":3,\"open_restock_tasks\":3,\"tugas_overdue\":3,\"dokumen_menunggu\":0},\"kms\":{\"artikel_published\":1,\"produk_tanpa_artikel\":3,\"feedback_belum_verifikasi\":0},\"mis\":{\"rata_rata_margin_persen\":20.47,\"rasio_penyelesaian_tugas\":0},\"dss\":{\"prioritas_kritis_count\":0,\"skor_saw_tertinggi\":0}}', '[{\"id_rule\":4,\"kode_rule\":\"R04\",\"nama_rule\":\"Bottleneck Administrasi & Keterlambatan Tugas OAS\",\"domain_modul\":\"OAS\",\"hipotesis\":\"Terdapat penugasan operasional OAS yang melewati tenggat waktu dan berpotensi menghambat alur kerja.\",\"rekomendasi_aksi\":\"Lakukan eskalasi memo prioritas tinggi kepada pelaksana tugas dan jadwalkan evaluasi harian.\",\"aksi_otomatis_tipe\":\"CREATE_OAS_MEMO\",\"cf_pakar\":0.9,\"cf_hasil\":0.9,\"persentase_keyakinan\":90,\"jejak_penalaran\":[{\"fakta\":\"oas.tugas_overdue\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"}]},{\"id_rule\":2,\"kode_rule\":\"R02\",\"nama_rule\":\"Kesenjangan Pengetahuan Produk (Missing SOP di KMS)\",\"domain_modul\":\"KMS\",\"hipotesis\":\"Terdapat produk aktif di katalog TPS yang belum memiliki dokumentasi SOP atau panduan teknis di KMS.\",\"rekomendasi_aksi\":\"Terbitkan artikel panduan SOP\\/FAQ produk pada modul KMS untuk mencegah kesalahan pelayanan kasir.\",\"aksi_otomatis_tipe\":\"CREATE_KMS_DRAFT\",\"cf_pakar\":0.85,\"cf_hasil\":0.85,\"persentase_keyakinan\":85,\"jejak_penalaran\":[{\"fakta\":\"tps.total_produk\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"},{\"fakta\":\"kms.produk_tanpa_artikel\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"}]}]', 0.900, 'Belum Dieksekusi', '2026-12-06 20:52:47'),
+(5, 1, 'AUTO_SCAN', '{\"tps\":{\"total_produk\":3,\"stok_kritis_count\":1,\"produk_kritis_nama\":[\"Laptop Asus Vivobook 14\"],\"total_transaksi\":0,\"total_omzet\":0},\"oas\":{\"open_tasks\":3,\"open_restock_tasks\":3,\"tugas_overdue\":3,\"dokumen_menunggu\":0},\"kms\":{\"artikel_published\":1,\"produk_tanpa_artikel\":3,\"feedback_belum_verifikasi\":0},\"mis\":{\"rata_rata_margin_persen\":20.47,\"rasio_penyelesaian_tugas\":0},\"dss\":{\"prioritas_kritis_count\":0,\"skor_saw_tertinggi\":0}}', '[{\"id_rule\":4,\"kode_rule\":\"R04\",\"nama_rule\":\"Bottleneck Administrasi & Keterlambatan Tugas OAS\",\"domain_modul\":\"OAS\",\"hipotesis\":\"Terdapat penugasan operasional OAS yang melewati tenggat waktu dan berpotensi menghambat alur kerja.\",\"rekomendasi_aksi\":\"Lakukan eskalasi memo prioritas tinggi kepada pelaksana tugas dan jadwalkan evaluasi harian.\",\"aksi_otomatis_tipe\":\"CREATE_OAS_MEMO\",\"cf_pakar\":0.9,\"cf_hasil\":0.9,\"persentase_keyakinan\":90,\"jejak_penalaran\":[{\"fakta\":\"oas.tugas_overdue\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"}]},{\"id_rule\":2,\"kode_rule\":\"R02\",\"nama_rule\":\"Kesenjangan Pengetahuan Produk (Missing SOP di KMS)\",\"domain_modul\":\"KMS\",\"hipotesis\":\"Terdapat produk aktif di katalog TPS yang belum memiliki dokumentasi SOP atau panduan teknis di KMS.\",\"rekomendasi_aksi\":\"Terbitkan artikel panduan SOP\\/FAQ produk pada modul KMS untuk mencegah kesalahan pelayanan kasir.\",\"aksi_otomatis_tipe\":\"CREATE_KMS_DRAFT\",\"cf_pakar\":0.85,\"cf_hasil\":0.85,\"persentase_keyakinan\":85,\"jejak_penalaran\":[{\"fakta\":\"tps.total_produk\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"},{\"fakta\":\"kms.produk_tanpa_artikel\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"}]}]', 0.900, 'Belum Dieksekusi', '2026-12-06 20:52:47'),
+(6, 1, 'AUTO_SCAN', '{\"tps\":{\"total_produk\":3,\"stok_kritis_count\":1,\"produk_kritis_nama\":[\"Laptop Asus Vivobook 14\"],\"total_transaksi\":0,\"total_omzet\":0},\"oas\":{\"open_tasks\":3,\"open_restock_tasks\":3,\"tugas_overdue\":3,\"dokumen_menunggu\":0},\"kms\":{\"artikel_published\":1,\"produk_tanpa_artikel\":3,\"feedback_belum_verifikasi\":0},\"mis\":{\"rata_rata_margin_persen\":20.47,\"rasio_penyelesaian_tugas\":0},\"dss\":{\"prioritas_kritis_count\":0,\"skor_saw_tertinggi\":0}}', '[{\"id_rule\":4,\"kode_rule\":\"R04\",\"nama_rule\":\"Bottleneck Administrasi & Keterlambatan Tugas OAS\",\"domain_modul\":\"OAS\",\"hipotesis\":\"Terdapat penugasan operasional OAS yang melewati tenggat waktu dan berpotensi menghambat alur kerja.\",\"rekomendasi_aksi\":\"Lakukan eskalasi memo prioritas tinggi kepada pelaksana tugas dan jadwalkan evaluasi harian.\",\"aksi_otomatis_tipe\":\"CREATE_OAS_MEMO\",\"cf_pakar\":0.9,\"cf_hasil\":0.9,\"persentase_keyakinan\":90,\"jejak_penalaran\":[{\"fakta\":\"oas.tugas_overdue\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"}]},{\"id_rule\":2,\"kode_rule\":\"R02\",\"nama_rule\":\"Kesenjangan Pengetahuan Produk (Missing SOP di KMS)\",\"domain_modul\":\"KMS\",\"hipotesis\":\"Terdapat produk aktif di katalog TPS yang belum memiliki dokumentasi SOP atau panduan teknis di KMS.\",\"rekomendasi_aksi\":\"Terbitkan artikel panduan SOP\\/FAQ produk pada modul KMS untuk mencegah kesalahan pelayanan kasir.\",\"aksi_otomatis_tipe\":\"CREATE_KMS_DRAFT\",\"cf_pakar\":0.85,\"cf_hasil\":0.85,\"persentase_keyakinan\":85,\"jejak_penalaran\":[{\"fakta\":\"tps.total_produk\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"},{\"fakta\":\"kms.produk_tanpa_artikel\",\"nilai_aktual\":3,\"operator\":\">\",\"ambang_pakar\":0,\"status\":\"TERPENUHI\"}]}]', 0.900, 'Belum Dieksekusi', '2026-12-06 20:52:48');
+
+-- --------------------------------------------------------
+
+--
+-- Table structure for table `es_rules`
+--
+
+CREATE TABLE `es_rules` (
+  `id_rule` int(11) NOT NULL,
+  `kode_rule` varchar(20) NOT NULL,
+  `nama_rule` varchar(150) NOT NULL,
+  `domain_modul` enum('TPS','OAS','KMS','MIS','DSS','TERPADU') NOT NULL DEFAULT 'TERPADU',
+  `kondisi_json` longtext CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL CHECK (json_valid(`kondisi_json`)),
+  `hipotesis` varchar(255) NOT NULL,
+  `rekomendasi_aksi` text NOT NULL,
+  `aksi_otomatis_tipe` enum('CREATE_OAS_TASK','CREATE_OAS_MEMO','CREATE_KMS_DRAFT','LOG_ALERT') NOT NULL DEFAULT 'CREATE_OAS_TASK',
+  `cf_pakar` decimal(3,2) NOT NULL DEFAULT 0.85,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `created_at` datetime NOT NULL DEFAULT current_timestamp()
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+--
+-- Dumping data for table `es_rules`
+--
+
+INSERT INTO `es_rules` (`id_rule`, `kode_rule`, `nama_rule`, `domain_modul`, `kondisi_json`, `hipotesis`, `rekomendasi_aksi`, `aksi_otomatis_tipe`, `cf_pakar`, `is_active`, `created_at`) VALUES
+(1, 'R01', 'Risiko Kehabisan Stok Tanpa Tindak Lanjut Pengadaan', 'TPS', '[{\"fact\":\"tps.stok_kritis_count\",\"operator\":\">\",\"value\":0},{\"fact\":\"oas.open_restock_tasks\",\"operator\":\"==\",\"value\":0}]', 'Terdeteksi produk berstok kritis (<= 5 unit) yang belum memiliki tiket restock aktif di OAS.', 'Segera buat tugas restock prioritas tinggi di modul OAS dan kirim memo persetujuan pengadaan ke Manajer.', 'CREATE_OAS_TASK', 0.95, 1, '2026-12-07 03:29:44'),
+(2, 'R02', 'Kesenjangan Pengetahuan Produk (Missing SOP di KMS)', 'KMS', '[{\"fact\":\"tps.total_produk\",\"operator\":\">\",\"value\":0},{\"fact\":\"kms.produk_tanpa_artikel\",\"operator\":\">\",\"value\":0}]', 'Terdapat produk aktif di katalog TPS yang belum memiliki dokumentasi SOP atau panduan teknis di KMS.', 'Terbitkan artikel panduan SOP/FAQ produk pada modul KMS untuk mencegah kesalahan pelayanan kasir.', 'CREATE_KMS_DRAFT', 0.85, 1, '2026-12-07 03:29:44'),
+(3, 'R03', 'Anomali Margin Keuntungan Katalog (MIS)', 'MIS', '[{\"fact\":\"mis.rata_rata_margin_persen\",\"operator\":\"<\",\"value\":20}]', 'Rata-rata margin keuntungan katalog berada di bawah ambang sehat perusahaan (< 20%).', 'Evaluasi struktur harga jual produk atau negosiasi ulang harga beli pemasok melalui memo evaluasi MIS.', 'CREATE_OAS_MEMO', 0.88, 1, '2026-12-07 03:29:44'),
+(4, 'R04', 'Bottleneck Administrasi & Keterlambatan Tugas OAS', 'OAS', '[{\"fact\":\"oas.tugas_overdue\",\"operator\":\">\",\"value\":0}]', 'Terdapat penugasan operasional OAS yang melewati tenggat waktu dan berpotensi menghambat alur kerja.', 'Lakukan eskalasi memo prioritas tinggi kepada pelaksana tugas dan jadwalkan evaluasi harian.', 'CREATE_OAS_MEMO', 0.90, 1, '2026-12-07 03:29:44'),
+(5, 'R05', 'Validasi Solusi KMS Tertunda pada Item Prioritas DSS', 'DSS', '[{\"fact\":\"dss.prioritas_kritis_count\",\"operator\":\">\",\"value\":0},{\"fact\":\"kms.feedback_belum_verifikasi\",\"operator\":\">\",\"value\":0}]', 'Terdapat item berisiko kritis pada perhitungan DSS sekaligus solusi lapangan di KMS yang belum diverifikasi.', 'Manajer perlu memverifikasi solusi KMS terkait dan mengeksekusi rekomendasi prioritas tertinggi dari DSS.', 'CREATE_OAS_TASK', 0.87, 1, '2026-12-07 03:29:44'),
+(6, 'R06', 'Krisis Operasional Lintas Modul Terpadu', 'TERPADU', '[{\"fact\":\"tps.stok_kritis_count\",\"operator\":\">\",\"value\":0},{\"fact\":\"oas.dokumen_menunggu\",\"operator\":\">\",\"value\":0},{\"fact\":\"kms.produk_tanpa_artikel\",\"operator\":\">\",\"value\":0}]', 'Terjadi hambatan simultan pada rantai pasok (TPS), persetujuan arsip (OAS), dan dokumentasi standar (KMS).', 'Aktifkan protokol pemulihan terpadu: selesaikan persetujuan dokumen OAS, restock produk kritis, dan lengkapi SOP KMS.', 'CREATE_OAS_MEMO', 0.96, 1, '2026-12-07 03:29:44');
 
 -- --------------------------------------------------------
 
@@ -471,7 +582,9 @@ CREATE TABLE `sessions` (
 --
 
 INSERT INTO `sessions` (`id`, `user_id`, `ip_address`, `user_agent`, `payload`, `last_activity`) VALUES
-('nmMcpN7AWnhPcHnZGRhqknbKVYckDYW5DYjf6M7Q', NULL, '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', 'eyJfdG9rZW4iOiJQblpjaGg0d1BNVHJXZk16b2dXSlpkZXpZR1N4V0Z5MkNGRGtFSFdKIiwiX3ByZXZpb3VzIjp7InVybCI6Imh0dHA6XC9cL2xvY2FsaG9zdDo4MDAwIiwicm91dGUiOm51bGx9LCJfZmxhc2giOnsib2xkIjpbXSwibmV3IjpbXX19', 1796033066);
+('5YLw0sOMwmBuqNvpuo3Kxz2G8yRHueYBFMFnrQPO', NULL, '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', 'eyJfdG9rZW4iOiJBZE1sVWtsNFFCNFFPWjZnQmd5c1lmckdpM3ZqZllIVTlxZDE3cWxQIiwiX3ByZXZpb3VzIjp7InVybCI6Imh0dHA6XC9cL2xvY2FsaG9zdDo4MDAwIiwicm91dGUiOm51bGx9LCJfZmxhc2giOnsib2xkIjpbXSwibmV3IjpbXX19', 1796590355),
+('nmMcpN7AWnhPcHnZGRhqknbKVYckDYW5DYjf6M7Q', NULL, '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36', 'eyJfdG9rZW4iOiJQblpjaGg0d1BNVHJXZk16b2dXSlpkZXpZR1N4V0Z5MkNGRGtFSFdKIiwiX3ByZXZpb3VzIjp7InVybCI6Imh0dHA6XC9cL2xvY2FsaG9zdDo4MDAwIiwicm91dGUiOm51bGx9LCJfZmxhc2giOnsib2xkIjpbXSwibmV3IjpbXX19', 1796033066),
+('ugCAMAxVGtwg3Ki7d6dtXZNLcV9jblYtbKaRPJfm', NULL, '127.0.0.1', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Code/1.149.0 Chrome/150.0.7871.250 Electron/43.8.13 Safari/537.36', 'eyJfdG9rZW4iOiJmS2FFRnhpNFk4STg3ZVhZZk56S0kwZWdYaWdFUk9TNW5JS2s2QjZzIiwiX3ByZXZpb3VzIjp7InVybCI6Imh0dHA6XC9cLzEyNy4wLjAuMTo4MDAwIiwicm91dGUiOm51bGx9LCJfZmxhc2giOnsib2xkIjpbXSwibmV3IjpbXX19', 1796590297);
 
 -- --------------------------------------------------------
 
@@ -602,6 +715,36 @@ ALTER TABLE `dss_recommendations`
   ADD KEY `fk_dss_rec_prod` (`id_produk`),
   ADD KEY `fk_dss_rec_task` (`id_task`),
   ADD KEY `fk_dss_rec_art` (`id_article`);
+
+--
+-- Indexes for table `eis_executive_directives`
+--
+ALTER TABLE `eis_executive_directives`
+  ADD PRIMARY KEY (`id_directive`),
+  ADD UNIQUE KEY `uk_kode_arahan` (`kode_arahan`),
+  ADD KEY `fk_eis_dir_exec` (`id_eksekutif`);
+
+--
+-- Indexes for table `eis_strategic_targets`
+--
+ALTER TABLE `eis_strategic_targets`
+  ADD PRIMARY KEY (`id_target`),
+  ADD UNIQUE KEY `uk_eis_kode_kpi` (`kode_kpi`),
+  ADD KEY `fk_eis_target_user` (`updated_by`);
+
+--
+-- Indexes for table `es_consultations`
+--
+ALTER TABLE `es_consultations`
+  ADD PRIMARY KEY (`id_consultation`),
+  ADD KEY `fk_es_cons_user` (`id_user`);
+
+--
+-- Indexes for table `es_rules`
+--
+ALTER TABLE `es_rules`
+  ADD PRIMARY KEY (`id_rule`),
+  ADD UNIQUE KEY `uk_kode_rule` (`kode_rule`);
 
 --
 -- Indexes for table `knowledge_articles`
@@ -801,6 +944,30 @@ ALTER TABLE `dss_recommendations`
   MODIFY `id_recommendation` int(11) NOT NULL AUTO_INCREMENT;
 
 --
+-- AUTO_INCREMENT for table `eis_executive_directives`
+--
+ALTER TABLE `eis_executive_directives`
+  MODIFY `id_directive` int(11) NOT NULL AUTO_INCREMENT;
+
+--
+-- AUTO_INCREMENT for table `eis_strategic_targets`
+--
+ALTER TABLE `eis_strategic_targets`
+  MODIFY `id_target` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+
+--
+-- AUTO_INCREMENT for table `es_consultations`
+--
+ALTER TABLE `es_consultations`
+  MODIFY `id_consultation` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+
+--
+-- AUTO_INCREMENT for table `es_rules`
+--
+ALTER TABLE `es_rules`
+  MODIFY `id_rule` int(11) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=7;
+
+--
 -- AUTO_INCREMENT for table `knowledge_articles`
 --
 ALTER TABLE `knowledge_articles`
@@ -944,6 +1111,24 @@ ALTER TABLE `dss_recommendations`
   ADD CONSTRAINT `fk_dss_rec_art` FOREIGN KEY (`id_article`) REFERENCES `knowledge_articles` (`id_article`) ON DELETE SET NULL,
   ADD CONSTRAINT `fk_dss_rec_prod` FOREIGN KEY (`id_produk`) REFERENCES `products` (`id_produk`) ON DELETE SET NULL,
   ADD CONSTRAINT `fk_dss_rec_task` FOREIGN KEY (`id_task`) REFERENCES `tasks` (`id_task`) ON DELETE SET NULL;
+
+--
+-- Constraints for table `eis_executive_directives`
+--
+ALTER TABLE `eis_executive_directives`
+  ADD CONSTRAINT `fk_eis_dir_exec` FOREIGN KEY (`id_eksekutif`) REFERENCES `users` (`id_user`) ON DELETE CASCADE;
+
+--
+-- Constraints for table `eis_strategic_targets`
+--
+ALTER TABLE `eis_strategic_targets`
+  ADD CONSTRAINT `fk_eis_target_user` FOREIGN KEY (`updated_by`) REFERENCES `users` (`id_user`) ON DELETE SET NULL;
+
+--
+-- Constraints for table `es_consultations`
+--
+ALTER TABLE `es_consultations`
+  ADD CONSTRAINT `fk_es_cons_user` FOREIGN KEY (`id_user`) REFERENCES `users` (`id_user`) ON DELETE CASCADE;
 
 --
 -- Constraints for table `knowledge_articles`
