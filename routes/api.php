@@ -17,20 +17,14 @@ Route::prefix('v1')->group(function () {
     });
 
     // Akses minimal: Staff
-    Route::middleware('role.min:staff')->group(function () {
-        // 3. Modul OAS: Unggah Arsip & Pembuatan Tugas
-        Route::post('/oas/documents', [SimTerpaduController::class, 'storeDocument']);
-        Route::post('/oas/tasks', [SimTerpaduController::class, 'storeTask']);
-
-        // 4. Modul KMS: Tambah Artikel
-        Route::post('/kms/articles', [SimTerpaduController::class, 'storeArticle']);
-        
+    Route::middleware('role.min:staff')->group(function () {        
         // 2b. Modul TPS: Tambah Stok / Restock Produk
         Route::patch('/tps/products/{id}/restock', [SimTerpaduController::class, 'restockProduct']);
 
         // 3. Modul OAS: Unggah Arsip & Pembuatan Tugas
         Route::post('/oas/documents', [SimTerpaduController::class, 'storeDocument']);
         Route::post('/oas/tasks', [SimTerpaduController::class, 'storeTask']);
+        Route::patch('/oas/documents/{id}/status', [SimTerpaduController::class, 'updateDocumentStatus']);
 
         // 4. Modul KMS: Tambah Artikel
         Route::post('/kms/articles', [SimTerpaduController::class, 'storeArticle']);
@@ -61,4 +55,6 @@ Route::prefix('v1')->group(function () {
         Route::post('/eis/directives', [ExecutiveInfoController::class, 'storeDirective']);
         Route::patch('/eis/directives/{id}/status', [ExecutiveInfoController::class, 'updateDirectiveStatus']);
     });
+
+    Route::get('/anggota', [SimTerpaduController::class, 'getAnggota']);
 });

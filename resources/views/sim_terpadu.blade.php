@@ -455,6 +455,7 @@
                     <th class="py-2 px-3 font-semibold">Jenis</th>
                     <th class="py-2 px-3 font-semibold">Uploader</th>
                     <th class="py-2 pl-3 font-semibold">Status</th>
+                    <th class="py-2 pl-3 font-semibold text-right">Aksi</th>
                   </tr>
                 </thead>
                 <tbody id="oasDocumentsBody" class="divide-y divide-slate-100">
@@ -2770,21 +2771,69 @@
       const tbody = document.getElementById('oasDocumentsBody');
       if (!tbody) return;
       const docs = liveState.data?.documents || [];
+      const isManager = String(window.LARAVEL_CONFIG.authUser?.nama_role || '')
+        .toLowerCase()
+        .includes('manajer');
 
       if (docs.length === 0) {
-        tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-slate-400">Belum ada dokumen terarsip.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="py-4 text-center text-slate-400">Belum ada dokumen terarsip.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = docs.map((d) => `
-        <tr class="hover:bg-slate-50">
-          <td class="py-2.5 pr-3 font-mono font-semibold text-indigo-700">${escapeHtml(d.nomor_dokumen)}</td>
-          <td class="py-2.5 px-3 font-semibold text-slate-800">${escapeHtml(d.judul_dokumen)}</td>
-          <td class="py-2.5 px-3 text-slate-600">${escapeHtml(d.jenis_dokumen)}</td>
-          <td class="py-2.5 px-3 text-slate-600">${escapeHtml(d.uploader || 'User #' + d.id_uploader)}</td>
-          <td class="py-2.5 pl-3"><span class="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-bold text-[10px]">${escapeHtml(d.status_dokumen)}</span></td>
-        </tr>
-      `).join('');
+      tbody.innerHTML = docs.map((d) => {
+        const docId = d.id_document ?? d.id_dokumen;
+        const isPending = d.status_dokumen === 'Menunggu Persetujuan';
+        const badgeClass = d.status_dokumen === 'Disetujui'
+          ? 'bg-emerald-100 text-emerald-700'
+          : d.status_dokumen === 'Ditolak'
+            ? 'bg-rose-100 text-rose-700'
+            : 'bg-indigo-50 text-indigo-700';
+
+        let actionHtml = `<span class="text-[11px] text-slate-400">-</span>`;
+        if (isPending && isManager) {
+          actionHtml = `
+            <div class="inline-flex items-center gap-1.5">
+              <button type="button" onclick="updateOasDocumentStatus(${Number(docId)}, 'Disetujui')"
+                class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[11px]">
+                Setujui
+              </button>
+              <button type="button" onclick="updateOasDocumentStatus(${Number(docId)}, 'Ditolak')"
+                class="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-semibold text-[11px]">
+                Tolak
+              </button>
+            </div>
+          `;
+        } else if (isPending && !isManager) {
+          actionHtml = `<span class="text-[10px] italic text-slate-400">Butuh Approval Manajer</span>`;
+        }
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 pr-3 font-mono font-semibold text-indigo-700">${escapeHtml(d.nomor_dokumen)}</td>
+            <td class="py-2.5 px-3 font-semibold text-slate-800">${escapeHtml(d.judul_dokumen)}</td>
+            <td class="py-2.5 px-3 text-slate-600">${escapeHtml(d.jenis_dokumen)}</td>
+            <td class="py-2.5 px-3 text-slate-600">${escapeHtml(d.uploader || 'User #' + d.id_uploader)}</td>
+            <td class="py-2.5 px-3"><span class="px-2 py-0.5 rounded-full font-bold text-[10px] ${badgeClass}">${escapeHtml(d.status_dokumen)}</span></td>
+            <td class="py-2.5 pl-3 text-right">${actionHtml}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function updateOasDocumentStatus(docId, newStatus) {
+      const res = await fetch(`${API_BASE}/oas/documents/${docId}/status`, {
+        method: 'PATCH',
+        headers: apiHeaders(true),
+        body: JSON.stringify({ status_dokumen: newStatus })
+      });
+
+      const data = await res.json().catch(() => ({}));
+      if (res.ok) {
+        showToast(data.message || `Dokumen berhasil ${newStatus.toLowerCase()}.`, 'success');
+        await Promise.all([syncFromLaravel(), syncDssFromLaravel(), syncEsFromLaravel(), syncEisFromLaravel()]);
+      } else {
+        showToast(data.message || 'Gagal memperbarui status dokumen.', 'error');
+      }
     }
 
     async function handleCreateArticle(event) {
@@ -2901,6 +2950,46 @@
           });
       }
     });
+
+    function renderDaftarAnggota() {
+      const tbody = document.getElementById('daftarAnggotaBody');
+      if (!tbody) return;
+
+      const users = liveState.data?.users || [];
+      const sales = liveState.data?.sales || [];
+
+      // Filter khusus role 'Pembeli' (gunakan `users` langsung jika ingin menampilkan semua user)
+      const pembeliOnly = users.filter(
+        (u) => String(u.nama_role || '').toLowerCase() === 'pembeli'
+      );
+      const daftarAnggota = pembeliOnly.length > 0 ? pembeliOnly : users;
+
+      if (daftarAnggota.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="5" class="py-4 text-center text-slate-400">Belum ada data anggota.</td></tr>`;
+        return;
+      }
+
+      tbody.innerHTML = daftarAnggota.map((anggota) => {
+        // Pencocokan: id_anggota (anggota.id_user) === id_pembeli (s.id_user)
+        const transaksiPembeli = sales.filter(
+          (s) => Number(s.id_user) === Number(anggota.id_user)
+        );
+        const totalBelanja = transaksiPembeli.reduce(
+          (sum, s) => sum + (Number(s.grand_total) || 0),
+          0
+        );
+
+        return `
+          <tr class="hover:bg-slate-50">
+            <td class="py-2.5 pr-3 font-mono font-bold text-indigo-700">#${Number(anggota.id_user)}</td>
+            <td class="py-2.5 px-3 font-semibold text-slate-800">${escapeHtml(anggota.nama_lengkap)}</td>
+            <td class="py-2.5 px-3 text-slate-600">${escapeHtml(anggota.nama_role || 'Pembeli')}</td>
+            <td class="py-2.5 px-3 text-center font-mono">${transaksiPembeli.length} trx</td>
+            <td class="py-2.5 pl-3 text-right font-bold text-slate-900">${formatRupiah(totalBelanja)}</td>
+          </tr>
+        `;
+      }).join('');
+    }
   </script>
   @endverbatim
 </body>

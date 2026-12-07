@@ -498,6 +498,76 @@ class SimTerpaduController extends Controller
         ], 201);
     }
 
+    public function getAnggota()
+    {
+        $anggota = DB::table('users')
+            ->leftJoin('roles', 'users.id_role', '=', 'roles.id_role')
+            ->leftJoin('sales', 'users.id_user', '=', 'sales.id_user')
+            ->select(
+                'users.id_user as id_anggota',
+                'users.id_user as id_pembeli',
+                'users.nama_lengkap',
+                'users.email',
+                'roles.nama_role',
+                DB::raw('COUNT(sales.id_sale) as total_transaksi'),
+                DB::raw('COALESCE(SUM(sales.grand_total), 0) as total_belanja')
+            )
+            // Hapus komentar baris di bawah jika hanya ingin menampilkan role 'Pembeli':
+            // ->where('roles.nama_role', 'Pembeli')
+            ->groupBy('users.id_user', 'users.nama_lengkap', 'users.email', 'roles.nama_role')
+            ->orderBy('users.id_user', 'asc')
+            ->get();
+
+        return response()->json([
+            'status' => 'success',
+            'data' => $anggota
+        ]);
+    }
+
+    public function updateDocumentStatus(Request $request, $id)
+    {
+        $validated = $request->validate([
+            'status_dokumen' => 'required|in:Disetujui,Ditolak,Menunggu Persetujuan',
+        ]);
+
+        // Pastikan hanya pengguna dengan peran Manajer yang dapat menyetujui dokumen
+        $userId = $request->header('X-User-Id') ?? auth()->id();
+        $user = DB::table('users')
+            ->leftJoin('roles', 'users.id_role', '=', 'roles.id_role')
+            ->where('users.id_user', $userId)
+            ->select('roles.nama_role')
+            ->first();
+
+        if (!$user || !str_contains(strtolower($user->nama_role ?? ''), 'manajer')) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Akses ditolak. Hanya Manajer yang dapat menyetujui atau menolak dokumen.'
+            ], 403);
+        }
+
+        $pkColumn = \Illuminate\Support\Facades\Schema::hasColumn('documents', 'id_document')
+            ? 'id_document'
+            : 'id_dokumen';
+
+        $updated = DB::table('documents')
+            ->where($pkColumn, $id)
+            ->update([
+                'status_dokumen' => $validated['status_dokumen'],
+            ]);
+
+        if (!$updated) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'Dokumen tidak ditemukan atau status tidak berubah.'
+            ], 404);
+        }
+
+        return response()->json([
+            'status' => 'success',
+            'message' => "Status dokumen berhasil diubah menjadi {$validated['status_dokumen']}."
+        ]);
+    }
+
     /**
      * PATCH /api/v1/kms/feedbacks/{id}/verify
      */
